@@ -1,0 +1,5 @@
+{
+  "name": "repomind",
+  "private": true,
+  "workspaces": ["apps/*"]
+}
