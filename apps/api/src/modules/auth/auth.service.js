@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
 import { AppError } from '../../common/errors.js';
-import { encrypt } from '../../common/crypto.js';
+import { encrypt, decrypt } from '../../common/crypto.js';
 import { githubFetch } from '../github/github.client.js';
 import { User } from './user.model.js';
 
@@ -53,4 +53,11 @@ export async function loginWithGithubToken(accessToken) {
 
 export function signSession(userId) {
   return jwt.sign({ sub: userId }, env.JWT_SECRET, { expiresIn: '7d' });
+}
+
+// One place to get a user's GitHub token. Used by the API and by the worker.
+export async function getGithubTokenForUser(userId) {
+  const user = await User.findById(userId).select('+encryptedAccessToken');
+  if (!user) throw new AppError(401, 'User not found', 'UNAUTHENTICATED');
+  return decrypt(user.encryptedAccessToken);
 }

@@ -1,5 +1,11 @@
 {
   "name": "repomind",
   "private": true,
-  "workspaces": ["apps/*"]
+  "workspaces": [
+    "apps/*"
+  ],
+  "dependencies": {
+    "bullmq": "^6.7.12",
+    "ioredis": "^6.1.1"
+  }
 }
