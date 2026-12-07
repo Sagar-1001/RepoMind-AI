@@ -94,6 +94,15 @@ export async function processScan(job) {
     if (permanent) throw new UnrecoverableError(err.message);
     throw err; // BullMQ will retry with backoff
   }
+
+  // Scan succeeded, so hand over to analysis (which hands over to indexing when it finishes).
+  // This sits outside the try/catch above on purpose: a queue problem here must not
+  // mark a good scan as failed or make BullMQ re-run the whole scan.
+  try {
+    await requestAnalysis(repo._id);
+  } catch (err) {
+    logger.error({ repositoryId: String(repo._id), err: err.message }, 'Could not queue analysis after scan');
+  }
 }
 
 export function createScanWorker() {

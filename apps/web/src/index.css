@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+/* Monaco: highlight for the cited lines */
+.cited-line {
+  background: rgba(250, 204, 21, 0.18);
+}
+.cited-gutter {
+  background: #facc15;
+  width: 4px !important;
+  margin-left: 3px;
+}
