@@ -7,6 +7,8 @@ export const repositoriesRouter = Router();
 repositoriesRouter.use(requireAuth);
 
 const scanLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10 });
+// Every question costs LLM tokens from a small free quota, so this limit is stricter
+const askLimiter = rateLimit({ windowMs: 60 * 1000, limit: 5 });
 
 repositoriesRouter.get('/', c.listRepositories);
 repositoriesRouter.post('/connect', scanLimiter, c.connect);
@@ -19,3 +21,4 @@ repositoriesRouter.post('/:id/rescan', scanLimiter, c.rescan);
 repositoriesRouter.post('/:id/analyze', scanLimiter, c.analyze);
 repositoriesRouter.post('/:id/index', scanLimiter, c.indexRepo);
 repositoriesRouter.get('/:id/search', scanLimiter, c.search);
+repositoriesRouter.post('/:id/ask', askLimiter, c.ask);

@@ -8,6 +8,7 @@ import * as service from './repositories.service.js';
 import { FileAnalysis } from '../analysis/file-analysis.model.js';
 import { requestAnalysis } from '../analysis/analysis.service.js';
 import { requestIndexing, searchRepository } from '../indexing/indexing.service.js';
+import { askRepository } from '../assistant/assistant.service.js';
 
 // Only expose what the frontend needs
 const toDto = (r) => ({
@@ -171,7 +172,7 @@ const searchSchema = z.object({
   limit: z.coerce.number().int().min(1).max(10).default(5),
 });
 
-// Debug retrieval endpoint: no LLM yet, just "which chunks match this question?"
+// Debug retrieval endpoint: no LLM, just "which chunks match this question?"
 export const search = async (req, res) => {
   const repo = await service.getOwnedRepository(req.userId, req.params.id); // ownership first
   const parsed = searchSchema.safeParse(req.query);
@@ -187,4 +188,21 @@ export const search = async (req, res) => {
     indexedAt: repo.indexedAt,
     results: results.map((r) => ({ ...r, text: r.text.slice(0, 2000) })),
   });
+};
+
+const askSchema = z.object({
+  question: z.string().trim().min(3).max(500),
+});
+
+// RAG assistant: retrieve chunks, ask the LLM, return an answer with validated citations
+export const ask = async (req, res) => {
+  const repo = await service.getOwnedRepository(req.userId, req.params.id); // ownership first
+  const parsed = askSchema.safeParse(req.body);
+  if (!parsed.success) {
+    throw new AppError(400, 'question (3-500 chars) is required', 'VALIDATION_ERROR');
+  }
+  if (!repo.indexedAt) {
+    throw new AppError(409, 'Repository is not indexed yet', 'NOT_INDEXED');
+  }
+  res.json(await askRepository(repo, parsed.data.question));
 };
