@@ -8,19 +8,21 @@ function linkCitations(text) {
     .join('');
 }
 
-const Heading = ({ children }) => <p className="mb-1 mt-3 font-semibold text-slate-50">{children}</p>;
+const Heading = ({ children }) => <p className="mb-1 mt-3 font-semibold text-zinc-50">{children}</p>;
 
 const baseComponents = {
-  p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+  p: ({ children }) => <p className="mb-2 leading-relaxed last:mb-0">{children}</p>,
   ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5">{children}</ol>,
-  strong: ({ children }) => <strong className="font-semibold text-slate-50">{children}</strong>,
+  strong: ({ children }) => <strong className="font-semibold text-zinc-50">{children}</strong>,
   h1: Heading,
   h2: Heading,
   h3: Heading,
-  code: ({ children }) => <code className="rounded bg-slate-800 px-1 py-0.5 text-[0.85em]">{children}</code>,
+  code: ({ children }) => (
+    <code className="rounded bg-white/10 px-1 py-0.5 font-mono text-[0.85em] text-amber-100">{children}</code>
+  ),
   pre: ({ children }) => (
-    <pre className="my-2 overflow-x-auto rounded bg-slate-950 p-3 text-xs [&_code]:bg-transparent [&_code]:p-0">
+    <pre className="my-2 overflow-x-auto rounded-lg border border-white/[0.06] bg-black/40 p-3 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-zinc-200">
       {children}
     </pre>
   ),
@@ -42,7 +44,7 @@ export default function Answer({ result, onCite }) {
           type="button"
           onClick={() => onCite(citation)}
           title={`${citation.path}:${citation.startLine}-${citation.endLine}`}
-          className="mx-0.5 rounded bg-yellow-400/20 px-1 text-xs font-semibold text-yellow-300 hover:bg-yellow-400/30"
+          className="mx-0.5 rounded bg-amber-300/15 px-1 text-xs font-semibold text-amber-300 transition hover:bg-amber-300/30"
         >
           {children}
         </button>
@@ -61,13 +63,17 @@ export default function Answer({ result, onCite }) {
             key={c.id}
             type="button"
             onClick={() => onCite(c)}
-            className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-left text-xs hover:border-yellow-400"
+            className="rounded-md border border-white/10 bg-black/30 px-2 py-1 text-left font-mono text-[11px] text-zinc-300 transition hover:border-amber-300/50"
           >
-            <span className="font-semibold text-yellow-300">[{c.id}]</span> {c.path}:{c.startLine}-{c.endLine}
+            <span className="font-semibold text-amber-300">[{c.id}]</span> {c.path}:{c.startLine}-{c.endLine}
           </button>
         ))}
       </div>
-      {tokens !== null && <p className="mt-2 text-[11px] text-slate-500">{tokens} tokens · {result.model}</p>}
+      {tokens !== null && (
+        <p className="mt-3 text-[11px] text-zinc-600">
+          {tokens} tokens · {result.model}
+        </p>
+      )}
     </div>
   );
 }

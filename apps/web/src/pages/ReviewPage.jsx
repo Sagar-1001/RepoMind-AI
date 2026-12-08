@@ -1,0 +1,324 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import { api } from '../lib/api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import CodeViewer from '../components/CodeViewer.jsx';
+import Explanation from '../components/Explanation.jsx';
+import Icon from '../components/Icon.jsx';
+
+const PAGE_SIZE = 50;
+
+const SEV = {
+  error: { label: 'Error', dot: 'bg-red-400', pill: 'bg-red-400/10 text-red-300 ring-red-400/20' },
+  warning: { label: 'Warning', dot: 'bg-amber-300', pill: 'bg-amber-300/10 text-amber-200 ring-amber-300/20' },
+};
+const CAT = {
+  bug: { label: 'Bug', icon: 'bug' },
+  security: { label: 'Security', icon: 'shield' },
+  quality: { label: 'Quality', icon: 'code' },
+};
+
+function Chip({ active, onClick, count, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition ${
+        active ? 'bg-amber-300 text-zinc-950 ring-amber-300' : 'text-zinc-300 ring-white/10 hover:bg-white/5'
+      }`}
+    >
+      {children}
+      {count !== undefined && <span className={active ? 'text-zinc-700' : 'text-zinc-500'}>{count}</span>}
+    </button>
+  );
+}
+
+const keyOf = (f) => `${f.path}:${f.line}:${f.column}:${f.ruleId}`;
+
+export default function ReviewPage() {
+  const { repo, reload } = useOutletContext();
+  const { describeError } = useAuth();
+
+  const [severity, setSeverity] = useState('');
+  const [category, setCategory] = useState('');
+  const [path, setPath] = useState('');
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState(null);
+  const explainCache = useRef(new Map()); // finding key -> AI explanation, so a second click is free
+
+  const stats = repo.reviewStats ?? {};
+  const reviewBusy = ['pending', 'reviewing'].includes(repo.reviewStatus);
+
+  const fetchPage = useCallback(
+    (pageNo) => {
+      const qs = new URLSearchParams({ page: String(pageNo), limit: String(PAGE_SIZE) });
+      if (severity) qs.set('severity', severity);
+      if (category) qs.set('category', category);
+      if (path) qs.set('path', path);
+      return api(`/api/repositories/${repo.id}/findings?${qs}`);
+    },
+    [repo.id, severity, category, path],
+  );
+
+  // First page: reloads when a filter changes or when a new review finishes (reviewedAt changes)
+  useEffect(() => {
+    if (!repo.reviewedAt) {
+      setItems([]);
+      setTotal(0);
+      return undefined;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    fetchPage(1)
+      .then((d) => {
+        if (cancelled) return;
+        setItems(d.findings);
+        setTotal(d.total);
+        setPage(1);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(describeError(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchPage, repo.reviewedAt, describeError]);
+
+  async function loadMore() {
+    setLoading(true);
+    try {
+      const d = await fetchPage(page + 1);
+      setItems((prev) => [...prev, ...d.findings]);
+      setTotal(d.total);
+      setPage(page + 1);
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function runReview() {
+    setStarting(true);
+    setError('');
+    try {
+      await api(`/api/repositories/${repo.id}/review`, { method: 'POST' });
+      await reload();
+    } catch (err) {
+      setError(describeError(err));
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  const selection = selected
+    ? {
+        path: selected.path,
+        startLine: selected.line,
+        endLine: selected.endLine ?? selected.line,
+        tone: selected.severity,
+      }
+    : null;
+
+  const reviewed = Boolean(repo.reviewedAt);
+
+  return (
+    <div className="grid h-full min-h-0 lg:grid-cols-[minmax(380px,460px)_minmax(0,1fr)]">
+      <section className="flex h-[75vh] min-h-0 flex-col border-b border-white/[0.06] lg:h-auto lg:border-b-0 lg:border-r">
+        {/* Header */}
+        <div className="space-y-3 border-b border-white/[0.06] p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight">Code review</h2>
+              <p
+                className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 ring-1 ring-inset ring-emerald-400/20"
+                title="Found by a static analysis tool with a fixed rule set. Not generated by an AI."
+              >
+                <Icon name="check" className="h-3 w-3" /> Verified · ESLint
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={runReview}
+              disabled={starting || reviewBusy}
+              className="btn btn-ghost"
+            >
+              <Icon name="refresh" className={`h-4 w-4 ${reviewBusy ? 'animate-spin' : ''}`} />
+              {reviewBusy ? 'Reviewing…' : reviewed ? 'Re-run' : 'Run review'}
+            </button>
+          </div>
+
+          {reviewed && (
+            <>
+              <p className="text-xs text-zinc-500">
+                <span className="font-semibold tabular-nums text-zinc-200">{stats.findings ?? 0}</span> findings in{' '}
+                <span className="tabular-nums text-zinc-300">{stats.filesWithFindings ?? 0}</span> of{' '}
+                <span className="tabular-nums text-zinc-300">{stats.files ?? 0}</span> JavaScript files
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip active={!severity} onClick={() => setSeverity('')}>
+                  All
+                </Chip>
+                <Chip active={severity === 'error'} onClick={() => setSeverity(severity === 'error' ? '' : 'error')} count={stats.errors ?? 0}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-red-400" /> Errors
+                </Chip>
+                <Chip active={severity === 'warning'} onClick={() => setSeverity(severity === 'warning' ? '' : 'warning')} count={stats.warnings ?? 0}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" /> Warnings
+                </Chip>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip active={!category} onClick={() => setCategory('')}>
+                  Any type
+                </Chip>
+                {Object.entries(CAT).map(([key, c]) => (
+                  <Chip key={key} active={category === key} onClick={() => setCategory(category === key ? '' : key)} count={stats[key] ?? 0}>
+                    <Icon name={c.icon} className="h-3 w-3" /> {c.label}
+                  </Chip>
+                ))}
+              </div>
+              {path && (
+                <button
+                  type="button"
+                  onClick={() => setPath('')}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-white/5 px-2 py-1 font-mono text-[11px] text-zinc-300 hover:bg-white/10"
+                  title="Clear file filter"
+                >
+                  <Icon name="file" className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{path}</span>
+                  <Icon name="x" className="h-3 w-3 shrink-0" />
+                </button>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* List */}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {error && <p className="m-4 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
+
+          {!reviewed && !reviewBusy && repo.reviewStatus !== 'failed' && (
+            <div className="p-8 text-center">
+              <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-amber-300/10 text-amber-300">
+                <Icon name="shield" className="h-5 w-5" />
+              </span>
+              <p className="mt-4 font-medium">No review yet</p>
+              <p className="mt-1 text-sm text-zinc-500">
+                Run a review to check this repository's JavaScript for real problems.
+              </p>
+              <button type="button" onClick={runReview} disabled={starting} className="btn btn-primary mt-5">
+                Run review
+              </button>
+            </div>
+          )}
+
+          {reviewBusy && !reviewed && (
+            <div className="flex items-center gap-3 p-6 text-sm text-sky-300">
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+              Reviewing code…
+            </div>
+          )}
+
+          {repo.reviewStatus === 'failed' && (
+            <p className="m-4 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">
+              {repo.reviewError ?? 'The review failed.'}
+            </p>
+          )}
+
+          {reviewed && !loading && items.length === 0 && !error && (
+            <div className="p-8 text-center">
+              <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-400/10 text-emerald-300">
+                <Icon name="check" className="h-5 w-5" />
+              </span>
+              <p className="mt-4 font-medium">Nothing to show</p>
+              <p className="mt-1 text-sm text-zinc-500">No findings match these filters.</p>
+            </div>
+          )}
+
+          <ul>
+            {items.map((f) => {
+              const sev = SEV[f.severity];
+              const cat = CAT[f.category];
+              const active = selected && keyOf(selected) === keyOf(f);
+              return (
+                <li key={keyOf(f)} className="border-b border-white/[0.04]">
+                  <button
+                    type="button"
+                    onClick={() => setSelected(f)}
+                    className={`block w-full px-4 py-3 text-left transition ${active ? 'bg-white/[0.06]' : 'hover:bg-white/[0.03]'}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${sev.dot}`} />
+                      <span className="font-mono text-xs text-zinc-200">{f.ruleId}</span>
+                      <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${sev.pill}`}>
+                        {sev.label}
+                      </span>
+                      <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-zinc-500">
+                        <Icon name={cat.icon} className="h-3 w-3" /> {cat.label}
+                      </span>
+                    </div>
+                    <p className={`mt-1.5 text-sm text-zinc-300 ${active ? '' : 'line-clamp-2'}`}>{f.message}</p>
+                    <p className="mt-1.5 truncate font-mono text-[11px] text-zinc-500">
+                      {f.path}:{f.line}
+                    </p>
+                    {active && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPath(f.path);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.stopPropagation();
+                            setPath(f.path);
+                          }
+                        }}
+                        className="mt-2 inline-flex items-center gap-1 text-xs text-amber-300 hover:underline"
+                      >
+                        <Icon name="file" className="h-3 w-3" /> Show only this file
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {loading && items.length === 0 && reviewed && <p className="p-4 text-sm text-zinc-500">Loading findings…</p>}
+
+          {items.length > 0 && items.length < total && (
+            <div className="p-4 text-center">
+              <button type="button" onClick={loadMore} disabled={loading} className="btn btn-ghost">
+                {loading ? 'Loading…' : `Load more (${total - items.length} left)`}
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="flex min-h-[340px] min-w-0 flex-col bg-black/20">
+        <CodeViewer
+          key={repo.id}
+          repoId={repo.id}
+          selection={selection}
+          emptyText="Select a finding to see the code, with the line highlighted."
+        />
+        {selected && (
+          <div className="max-h-72 shrink-0 overflow-y-auto border-t border-white/[0.06] bg-zinc-950/60">
+            <Explanation key={keyOf(selected)} repoId={repo.id} finding={selected} cache={explainCache} />
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

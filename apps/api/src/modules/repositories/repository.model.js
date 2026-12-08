@@ -40,6 +40,15 @@ const repositorySchema = new Schema(
     indexError: { type: String, default: null },
     indexedAt: Date,
     indexStats: { type: Schema.Types.Mixed, default: {} },
+
+    reviewStatus: {
+      type: String,
+      enum: ['idle', 'pending', 'reviewing', 'completed', 'failed'],
+      default: 'idle',
+    },
+    reviewError: { type: String, default: null },
+    reviewedAt: Date,
+    reviewStats: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: true },
 );

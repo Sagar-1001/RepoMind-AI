@@ -2,11 +2,12 @@ import { connectDb, disconnectDb } from './config/db.js';
 import { createScanWorker } from './modules/scanning/scan.worker.js';
 import { createAnalysisWorker } from './modules/analysis/analysis.worker.js';
 import { createIndexingWorker } from './modules/indexing/indexing.worker.js';
+import { createReviewWorker } from './modules/review/review.worker.js';
 import { logger } from './common/logger.js';
 
 async function main() {
   await connectDb();
-  const workers = [createScanWorker(), createAnalysisWorker(), createIndexingWorker()];
+  const workers = [createScanWorker(), createAnalysisWorker(), createIndexingWorker(), createReviewWorker()];
   logger.info('Workers started, waiting for jobs');
 
   const shutdown = async (signal) => {

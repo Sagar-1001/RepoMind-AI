@@ -3,6 +3,8 @@ import rateLimit from 'express-rate-limit';
 import { requireAuth } from '../../common/middleware/require-auth.js';
 import * as c from './repositories.controller.js';
 import { getFile } from './repository-file.controller.js';
+import { getReview, startReview, listFindings } from '../review/review.controller.js';
+import { explain } from '../review/explain.controller.js';
 
 export const repositoriesRouter = Router();
 repositoriesRouter.use(requireAuth);
@@ -12,6 +14,10 @@ const scanLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10 });
 const askLimiter = rateLimit({ windowMs: 60 * 1000, limit: 5 });
 // Each file view is one GitHub API call
 const fileLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60 });
+// Findings are plain database reads, but still worth limiting
+const findingsLimiter = rateLimit({ windowMs: 60 * 1000, limit: 60 });
+// Each explanation is one LLM call and one GitHub call
+const explainLimiter = rateLimit({ windowMs: 60 * 1000, limit: 10 });
 
 repositoriesRouter.get('/', c.listRepositories);
 repositoriesRouter.post('/connect', scanLimiter, c.connect);
@@ -26,3 +32,7 @@ repositoriesRouter.post('/:id/analyze', scanLimiter, c.analyze);
 repositoriesRouter.post('/:id/index', scanLimiter, c.indexRepo);
 repositoriesRouter.get('/:id/search', scanLimiter, c.search);
 repositoriesRouter.post('/:id/ask', askLimiter, c.ask);
+repositoriesRouter.get('/:id/review', findingsLimiter, getReview);
+repositoriesRouter.post('/:id/review', scanLimiter, startReview);
+repositoriesRouter.get('/:id/findings', findingsLimiter, listFindings);
+repositoriesRouter.post('/:id/findings/explain', explainLimiter, explain);

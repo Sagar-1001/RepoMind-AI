@@ -32,6 +32,10 @@ const toDto = (r) => ({
   indexError: r.indexError,
   indexStats: r.indexStats,
   indexedAt: r.indexedAt,
+  reviewStatus: r.reviewStatus,
+  reviewError: r.reviewError,
+  reviewStats: r.reviewStats,
+  reviewedAt: r.reviewedAt,
 });
 
 // GitHub repos the user COULD connect (from Stage 1)

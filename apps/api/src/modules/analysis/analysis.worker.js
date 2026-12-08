@@ -12,6 +12,7 @@ import { grammarForPath } from './parser/parser.js';
 import { resolveImport } from './parser/resolve-imports.js';
 import { ANALYSIS_QUEUE_NAME } from './analysis.constants.js';
 import { requestIndexing } from '../indexing/indexing.service.js';
+import { requestReview } from '../review/review.service.js';
 
 const FETCH_CONCURRENCY = 5; // be polite to the GitHub API
 const MAX_FILES = 2000; // protects against huge repositories
@@ -175,6 +176,13 @@ export async function processAnalysis(job) {
       await requestIndexing(repo._id);
     } catch (err) {
       logger.error({ err: err.message }, 'Could not queue indexing');
+    }
+
+    // Start the code review stage. It runs next to indexing and needs only the scanned file list.
+    try {
+      await requestReview(repo._id);
+    } catch (err) {
+      logger.error({ err: err.message }, 'Could not queue review');
     }
   } catch (err) {
     const permanent = err instanceof AppError && PERMANENT_STATUS.includes(err.statusCode);
