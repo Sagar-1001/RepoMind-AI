@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../lib/api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import CodeViewer from '../components/CodeViewer.jsx';
+import CicdExplanation from '../components/CicdExplanation.jsx';
 import Icon from '../components/Icon.jsx';
 
 const STATUS = {
@@ -93,6 +94,7 @@ export default function CicdPage() {
   const [selection, setSelection] = useState(null);
   const [copied, setCopied] = useState('');
   const [showFormula, setShowFormula] = useState(false);
+  const explanations = useRef(new Map()); // AI answers already fetched on this page
 
   const load = useCallback(async () => {
     try {
@@ -351,10 +353,19 @@ export default function CicdPage() {
           />
         )}
         {activeRule && (
-          <div className="max-h-72 shrink-0 overflow-y-auto border-t border-white/[0.06] bg-zinc-950/60 p-4">
+          <div className="max-h-96 shrink-0 overflow-y-auto border-t border-white/[0.06] bg-zinc-950/60 p-4">
             <p className="text-sm font-medium">{activeRule.title}</p>
             <p className="mt-1 text-sm text-zinc-400">{activeRule.message}</p>
             <p className="mt-2 text-xs text-zinc-500">Why it matters: {activeRule.why}</p>
+            {['failed', 'warning'].includes(activeRule.status) && (
+              <CicdExplanation
+                key={`${repo.id}:${activeRule.id}:${data.checkedAt}`}
+                repoId={repo.id}
+                ruleId={activeRule.id}
+                cacheKey={`${repo.id}:${activeRule.id}:${data.checkedAt}`}
+                cache={explanations}
+              />
+            )}
             {activeRule.fix && (
               <CodeBlock label="Suggested fix" text={activeRule.fix} copied={copied === activeRule.id} onCopy={() => copy(activeRule.fix, activeRule.id)} />
             )}

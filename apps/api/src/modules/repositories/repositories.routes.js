@@ -6,6 +6,7 @@ import { getFile } from './repository-file.controller.js';
 import { getReview, startReview, listFindings } from '../review/review.controller.js';
 import { explain } from '../review/explain.controller.js';
 import { getCicd, startCicd } from '../cicd/cicd.controller.js';
+import { explainCicd } from '../cicd/explain.controller.js';
 
 export const repositoriesRouter = Router();
 repositoriesRouter.use(requireAuth);
@@ -39,3 +40,4 @@ repositoriesRouter.get('/:id/findings', findingsLimiter, listFindings);
 repositoriesRouter.post('/:id/findings/explain', explainLimiter, explain);
 repositoriesRouter.get('/:id/cicd', findingsLimiter, getCicd);
 repositoriesRouter.post('/:id/cicd', scanLimiter, startCicd);
+repositoriesRouter.post('/:id/cicd/explain', explainLimiter, explainCicd);
