@@ -6,6 +6,7 @@ import ReposPage from './pages/ReposPage.jsx';
 import RepoLayout from './pages/RepoLayout.jsx';
 import ChatPage from './pages/ChatPage.jsx';
 import ReviewPage from './pages/ReviewPage.jsx';
+import CicdPage from './pages/CicdPage.jsx';
 
 // Everything except /login requires a session. The server still checks auth on every API call.
 function Protected() {
@@ -28,6 +29,7 @@ export default function App() {
         <Route path="/repo/:id" element={<RepoLayout />}>
           <Route index element={<ChatPage />} />
           <Route path="review" element={<ReviewPage />} />
+          <Route path="cicd" element={<CicdPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -3,11 +3,18 @@ import { createScanWorker } from './modules/scanning/scan.worker.js';
 import { createAnalysisWorker } from './modules/analysis/analysis.worker.js';
 import { createIndexingWorker } from './modules/indexing/indexing.worker.js';
 import { createReviewWorker } from './modules/review/review.worker.js';
+import { createCicdWorker } from './modules/cicd/cicd.worker.js';
 import { logger } from './common/logger.js';
 
 async function main() {
   await connectDb();
-  const workers = [createScanWorker(), createAnalysisWorker(), createIndexingWorker(), createReviewWorker()];
+  const workers = [
+    createScanWorker(),
+    createAnalysisWorker(),
+    createIndexingWorker(),
+    createReviewWorker(),
+    createCicdWorker(),
+  ];
   logger.info('Workers started, waiting for jobs');
 
   const shutdown = async (signal) => {

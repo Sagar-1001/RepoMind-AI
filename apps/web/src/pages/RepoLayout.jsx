@@ -15,6 +15,7 @@ function RepoShell({ id }) {
   const { describeError } = useAuth();
   const [repo, setRepo] = useState(null);
   const [loadError, setLoadError] = useState('');
+  const [cicd, setCicd] = useState(null); // { status, score, grade } for the tab badge
 
   const load = useCallback(async () => {
     try {
@@ -31,6 +32,19 @@ function RepoShell({ id }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  // The CI/CD tab keeps this summary fresh once it is opened. Here we only load it once.
+  useEffect(() => {
+    let cancelled = false;
+    api(`/api/repositories/${id}/cicd`)
+      .then((d) => {
+        if (!cancelled) setCicd({ status: d.status, score: d.report?.score ?? null, grade: d.report?.grade ?? null });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   // Refresh every 3 seconds, but only while something is being processed
   const busy = repo ? isBusy(repo) : false;
@@ -53,6 +67,7 @@ function RepoShell({ id }) {
   if (!repo) return <div className="p-8 text-zinc-500">Loading…</div>;
 
   const issues = repo.reviewedAt ? repo.reviewStats?.findings : null;
+  const hasScore = cicd?.score !== null && cicd?.score !== undefined;
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] flex-col">
@@ -66,7 +81,7 @@ function RepoShell({ id }) {
           </div>
           <StatusBadge repo={repo} />
         </div>
-        <nav className="mt-3 flex gap-1">
+        <nav className="mt-3 flex gap-1 overflow-x-auto">
           <NavLink to={`/repo/${id}`} end className={tabClass}>
             <Icon name="message" /> Chat
           </NavLink>
@@ -76,10 +91,19 @@ function RepoShell({ id }) {
               <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums text-zinc-300">{issues}</span>
             )}
           </NavLink>
+          <NavLink to={`/repo/${id}/cicd`} className={tabClass}>
+            <Icon name="pipeline" /> CI/CD
+            {hasScore && (
+              <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums text-zinc-300">
+                {cicd.grade} · {cicd.score}
+              </span>
+            )}
+          </NavLink>
         </nav>
       </div>
+
       <div className="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
-        <Outlet context={{ repo, reload: load }} />
+        <Outlet context={{ repo, reload: load, cicd, setCicd }} />
       </div>
     </div>
   );

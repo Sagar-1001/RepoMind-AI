@@ -9,6 +9,7 @@ import { RepoFile } from '../repositories/repo-file.model.js';
 import { FileReview } from './file-review.model.js';
 import { lintSource } from './lint-file.js';
 import { countFindings } from './findings-utils.js';
+import { requestCicd } from '../cicd/cicd.service.js';
 import {
   REVIEW_QUEUE_NAME,
   REVIEWER_VERSION,
@@ -158,6 +159,13 @@ export async function processReview(job) {
         },
       },
     );
+
+    // Hand over to the CI/CD check, which uses these review totals. A failure here must not fail the review.
+    try {
+      await requestCicd(repo._id);
+    } catch (err) {
+      logger.error({ err: err.message }, 'Could not queue CI/CD check');
+    }
   } catch (err) {
     const permanent = err instanceof AppError && PERMANENT_STATUS.includes(err.statusCode);
     const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);

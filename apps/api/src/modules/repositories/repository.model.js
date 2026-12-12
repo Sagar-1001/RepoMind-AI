@@ -49,6 +49,15 @@ const repositorySchema = new Schema(
     reviewError: { type: String, default: null },
     reviewedAt: Date,
     reviewStats: { type: Schema.Types.Mixed, default: {} },
+
+    cicdStatus: {
+      type: String,
+      enum: ['idle', 'pending', 'checking', 'completed', 'failed'],
+      default: 'idle',
+    },
+    cicdError: { type: String, default: null },
+    cicdAt: Date,
+    cicdStats: { type: Schema.Types.Mixed, default: {} },
   },
   { timestamps: true },
 );
